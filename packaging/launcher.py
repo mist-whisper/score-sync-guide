@@ -21,6 +21,16 @@ import shutil
 import subprocess
 import sys
 
+# Windows 控制台默认编码是 GBK/charmap，doctor 第一行中文 print
+# 就会触发 UnicodeEncodeError（运行 #10 就是这样在第 91 行崩的）。
+# 在任何 print 之前把 stdout/stderr 重配为 UTF-8，写不出的字符
+# 用 replace 兜底；旧版 Python 没有 reconfigure 时不报错。
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 PROTOTYPE_VERSION = "0.1.0-prototype"
 UPSTREAM_PINNED_COMMIT = "8f65bb206e78c40ab3f6f522617a44014ac283bf"
 
