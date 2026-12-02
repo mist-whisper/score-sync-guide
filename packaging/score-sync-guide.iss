@@ -70,8 +70,9 @@ end;
 
 function InitializeSetup(): Boolean;
 var
-  { GetSpaceOnDisk 的 var 参数是 Integer，不是 Int64；传 Int64 会报 Type mismatch。 }
-  FreeSpace, TotalSpace: Integer;
+  { GetSpaceOnDisk 的 var 参数是 Cardinal，不是 Integer 也不是 Int64；
+    Pascal Script 里 var 参数必须严格匹配类型，传错就会报 Type mismatch。 }
+  FreeSpace, TotalSpace: Cardinal;
 begin
   Result := True;
   { Edge 是上游渲染用的无头浏览器，缺了后面一定跑不起来，先提示。 }
