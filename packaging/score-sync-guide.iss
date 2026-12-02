@@ -38,11 +38,13 @@ UninstallDisplayName={#AppName} {#AppVersion}（打包原型）
 ; 原型阶段不写注册表、不改系统 PATH、不设文件关联，卸载即删干净。
 
 [Files]
-Source: "staging\launcher.py"; DestDir: "{app}"; Flags: ignoreversion
-Source: "staging\README-打包原型.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "staging\python\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "staging\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "staging\score-sync-guide\*"; DestDir: "{app}\score-sync-guide"; Flags: ignoreversion recursesubdirs createallsubdirs
+; 注意：Inno Setup 的相对路径以脚本所在目录（packaging/）为基准，
+; staging 在仓库根目录，所以这里必须写 ..\staging\...（2026-12-02 修）。
+Source: "..\staging\launcher.py"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\staging\README-打包原型.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\staging\python\*"; DestDir: "{app}\python"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\staging\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\staging\score-sync-guide\*"; DestDir: "{app}\score-sync-guide"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\跟谱听 - 环境自检"; Filename: "{app}\python\python.exe"; Parameters: """{app}\launcher.py"" doctor"; WorkingDir: "{app}"
