@@ -57,9 +57,12 @@ def check_edge():
 
 
 def check_ffmpeg(base):
-    exe = os.path.join(base, "ffmpeg", "bin", "ffmpeg.exe")
+    # workflow 把 ffmpeg 的 bin 目录内容平铺拷进 staging/ffmpeg，
+    # .iss 再原样装到 {app}\ffmpeg，所以装完是 ffmpeg\ffmpeg.exe，
+    # 没有 bin/ 这一层（2026-12-02 按第一次构建前的文件核对修）。
+    exe = os.path.join(base, "ffmpeg", "ffmpeg.exe")
     if not os.path.isfile(exe):
-        return False, "安装目录里没有 ffmpeg\\bin\\ffmpeg.exe，安装包不完整"
+        return False, "安装目录里没有 ffmpeg\\ffmpeg.exe，安装包不完整"
     code, out = run_quiet([exe, "-version"])
     first_line = (out or "").splitlines()[0] if out else ""
     return code == 0, first_line or "ffmpeg 无法运行"
