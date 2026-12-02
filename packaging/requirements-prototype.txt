@@ -1,0 +1,32 @@
+# 跟谱听 score-sync-guide · 打包原型依赖清单
+#
+# 状态：草稿。2026-12-02 在 PyPI 上只核实了 verovio 和 librosa 两个包的
+# 最新版本，其余版本不在这里手写钉死——手写没核实的版本号等于编造。
+# 正确做法：构建时由 GitHub Actions 的 Windows runner 实际解析安装，
+# 再用 `pip freeze` 生成 requirements-lock.txt 并作为 artifact 上传，
+# 那份 freeze 才是真正的 lockfile。
+#
+# 已核实（2026-12-02，pypi.org）：
+# - verovio 最新版 6.4.1，要求 Python >= 3.10
+# - librosa 最新版 1.0.1，要求 Python >= 3.12；官方分类只列到 3.14，
+#   未列 3.15，所以原型用 Python 3.14.0（见 packaging/README.md）
+# - librosa 1.0.1 自带下限：numba>=0.61.0、numpy>=2.1.0、scipy>=1.15.0、
+#   scikit-learn>=1.6.0、soundfile>=0.12.1、soxr>=1.0.0
+#
+# 下面两行是唯一手写钉死的版本；其余行在 runner 上解析，freeze 为准。
+verovio==6.4.1
+librosa==1.0.1
+
+# 以下来自上游 requirements.txt，原样保留，不手写版本号。
+# 上游未钉版本；runner 安装后以 pip freeze 为准。
+music21
+numpy
+scipy
+numba
+
+# 上游 requirements.txt 里的可选依赖：音符表与局部精修。
+# 原型默认装上（对齐流程会用到其中的部分工具）；如果构建因此失败，
+# 下一轮再改成可选。
+partitura
+parangonar
+tqdm
