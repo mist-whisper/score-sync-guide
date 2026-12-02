@@ -60,7 +60,11 @@ jobs:
           Invoke-WebRequest -Uri https://bootstrap.pypa.io/get-pip.py -OutFile get-pip.py
           .\staging\python\python.exe get-pip.py
           # 嵌入版默认不启用 site，pip 装的包会找不到，取消注释 import site。
-          $pth = Get-ChildItem staging/python/python*.pth | Select-Object -First 1
+          # 注意：嵌入版的文件叫 python314._pth（._pth，不是 .pth），
+          # 旧写法 python*.pth 匹配不到，$pth 为空时 Get-Content 会直接报错，
+          # 这很可能就是第一次运行在 Download embedded Python 这步失败的原因。
+          $pth = Get-ChildItem staging/python/python*._pth | Select-Object -First 1
+          if (-not $pth) { throw "找不到 python*._pth，staging/python 里有： $((Get-ChildItem staging/python | Select-Object -ExpandProperty Name) -join ', ')" }
           (Get-Content $pth) -replace '#import site', 'import site' | Set-Content $pth
           .\staging\python\python.exe --version
 
