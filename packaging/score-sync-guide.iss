@@ -70,7 +70,8 @@ end;
 
 function InitializeSetup(): Boolean;
 var
-  FreeSpace, TotalSpace: Int64;
+  { GetSpaceOnDisk 的 var 参数是 Integer，不是 Int64；传 Int64 会报 Type mismatch。 }
+  FreeSpace, TotalSpace: Integer;
 begin
   Result := True;
   { Edge 是上游渲染用的无头浏览器，缺了后面一定跑不起来，先提示。 }
@@ -79,9 +80,11 @@ begin
       '跟谱听渲染需要系统自带的 Edge（无头模式），请先从微软官网安装 Edge 再继续。' + #13#10 +
       '你也可以先装完本安装包，装好 Edge 后再从开始菜单运行“环境自检”。',
       mbInformation, MB_OK);
-  { 长视频渲染要几十 GB 暂存空间，低于 20 GB 就提醒一句，不拦截。 }
+  { 长视频渲染要几十 GB 暂存空间，低于 20 GB 就提醒一句，不拦截。
+    注意：GetSpaceOnDisk 第二个参数传 True 时 FreeSpace 单位是 MB，
+    所以 20 GB 对应 20 * 1024，不是字节数 20 * 1024 * 1024 * 1024。 }
   if GetSpaceOnDisk(ExpandConstant('{autopf}'), True, FreeSpace, TotalSpace) then
-    if FreeSpace < 20 * 1024 * 1024 * 1024 then
+    if FreeSpace < 20 * 1024 then
       MsgBox('系统盘剩余空间不足 20 GB。渲染长视频需要预留几十 GB，' +
         '建议先清理磁盘或把项目目录放在空间更大的盘上。',
         mbInformation, MB_OK);
