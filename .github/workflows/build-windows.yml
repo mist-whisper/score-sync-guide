@@ -1,7 +1,12 @@
 # 跟谱听 score-sync-guide · Windows 安装包构建（原型）
 #
-# 状态：草稿，从未跑通过。第一次运行很可能在某一步失败，
-# 失败日志就是下一轮要修的东西。不要假装它已经验证过。
+# 状态：草稿，从未跑通过。2026-12-02 14:05 更新（v2，诊断版）：
+# 467226f 修复 ._pth 之后的两轮运行（#7 1m 22s、#8 1m 36s）仍然失败，
+# 但未登录时 GitHub 只显示 "Process completed with exit code 1"，
+# 看不到是哪一步、报了什么错。所以这一版只加了一件事：把 pip 安装日志
+# 写进文件，并在任何情况下（成功或失败）都作为 artifact 上传，
+# 下一轮失败时不用登录也能从 artifact 里看到日志。
+# 除此之外没有改任何构建逻辑。不要假装它已经验证过。
 #
 # 触发：推到 packaging/** 分支、针对 main 的 PR、手动触发。
 # 产物：ScoreSyncGuide-Setup-0.1.0-prototype.exe、
@@ -72,7 +77,10 @@ jobs:
         shell: pwsh
         run: |
           .\staging\python\python.exe -m pip install --upgrade pip
-          .\staging\python\python.exe -m pip install -r packaging/requirements-prototype.txt
+          # --log 把 pip 的完整输出写进文件；即使这步失败，
+          # 最后的 "Upload build logs" 步骤（if: always()）也会把它上传，
+          # 不用登录 GitHub 也能从 artifact 里看到报错。
+          .\staging\python\python.exe -m pip install -r packaging/requirements-prototype.txt --log pip-install.log
           .\staging\python\python.exe -m pip freeze | Out-File -Encoding utf8 requirements-lock.txt
           Get-Content requirements-lock.txt
 
@@ -121,3 +129,13 @@ jobs:
             requirements-lock.txt
             doctor.log
           if-no-files-found: error
+
+      - name: Upload build logs (always, even on failure)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: |
+            pip-install.log
+            doctor.log
+          if-no-files-found: warn
