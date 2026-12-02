@@ -1,0 +1,119 @@
+# 跟谱听 score-sync-guide · Windows 安装包构建（原型）
+#
+# 状态：草稿，从未跑通过。第一次运行很可能在某一步失败，
+# 失败日志就是下一轮要修的东西。不要假装它已经验证过。
+#
+# 触发：推到 packaging/** 分支、针对 main 的 PR、手动触发。
+# 产物：ScoreSyncGuide-Setup-0.1.0-prototype.exe、
+#       requirements-lock.txt（runner 上实际解析出的依赖版本）、
+#       doctor.log（runner 上的自检输出）。
+#
+# 路线：嵌入式 Python 3.14.0 + pip 安装依赖 + 捆绑 ffmpeg +
+#       Inno Setup 打 .exe 安装包（Route B，见 packaging/README.md）。
+# 上游固定提交：8f65bb206e78c40ab3f6f522617a44014ac283bf
+# Python 用 3.14.0 而不用上游说的 3.15：librosa 1.0.1 的 PyPI 元数据
+# 只列到 Python 3.14，3.15 能否安装尚未验证。
+
+name: Build Windows installer (prototype)
+
+on:
+  push:
+    branches:
+      - "packaging/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  PYTHON_EMBED_VERSION: "3.14.0"
+  UPSTREAM_SHA: "8f65bb206e78c40ab3f6f522617a44014ac283bf"
+  FFMPEG_URL: "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout this fork (packaging files)
+        uses: actions/checkout@v4
+
+      - name: Checkout upstream at pinned commit
+        uses: actions/checkout@v4
+        with:
+          repository: Qiushuii/score-sync-guide
+          ref: ${{ env.UPSTREAM_SHA }}
+          path: upstream-src
+
+      - name: Prepare staging directories
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path staging/python | Out-Null
+          New-Item -ItemType Directory -Force -Path staging/ffmpeg | Out-Null
+          New-Item -ItemType Directory -Force -Path staging/score-sync-guide | Out-Null
+
+      - name: Download embedded Python
+        shell: pwsh
+        run: |
+          $url = "https://www.python.org/ftp/python/$env:PYTHON_EMBED_VERSION/python-$env:PYTHON_EMBED_VERSION-embed-amd64.zip"
+          Invoke-WebRequest -Uri $url -OutFile python-embed.zip
+          Expand-Archive -Path python-embed.zip -DestinationPath staging/python -Force
+          Invoke-WebRequest -Uri https://bootstrap.pypa.io/get-pip.py -OutFile get-pip.py
+          .\staging\python\python.exe get-pip.py
+          # 嵌入版默认不启用 site，pip 装的包会找不到，取消注释 import site。
+          $pth = Get-ChildItem staging/python/python*.pth | Select-Object -First 1
+          (Get-Content $pth) -replace '#import site', 'import site' | Set-Content $pth
+          .\staging\python\python.exe --version
+
+      - name: Install pinned dependencies into embedded Python
+        shell: pwsh
+        run: |
+          .\staging\python\python.exe -m pip install --upgrade pip
+          .\staging\python\python.exe -m pip install -r packaging/requirements-prototype.txt
+          .\staging\python\python.exe -m pip freeze | Out-File -Encoding utf8 requirements-lock.txt
+          Get-Content requirements-lock.txt
+
+      - name: Download and stage ffmpeg (essentials build)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri $env:FFMPEG_URL -OutFile ffmpeg.zip
+          Expand-Archive -Path ffmpeg.zip -DestinationPath ffmpeg-extract -Force
+          $binDir = Get-ChildItem -Path ffmpeg-extract -Recurse -Directory -Filter bin | Select-Object -First 1
+          Copy-Item -Path "$($binDir.FullName)\*" -Destination staging/ffmpeg -Recurse -Force
+          .\staging\ffmpeg\ffmpeg.exe -version | Select-Object -First 1
+
+      - name: Stage upstream template, docs and example data
+        shell: pwsh
+        run: |
+          Copy-Item -Path upstream-src/skills/score-sync-guide/* -Destination staging/score-sync-guide -Recurse -Force
+          New-Item -ItemType Directory -Force -Path staging/score-sync-guide/examples/mahler6 | Out-Null
+          Copy-Item -Path upstream-src/examples/mahler6/* -Destination staging/score-sync-guide/examples/mahler6 -Recurse -Force
+          Copy-Item -Path packaging/launcher.py -Destination staging/launcher.py -Force
+          Copy-Item -Path packaging/README.md -Destination "staging/README-打包原型.md" -Force
+          Get-ChildItem -Recurse staging/score-sync-guide -File | Select-Object -First 5 FullName
+
+      - name: Smoke test — run launcher doctor on the runner
+        shell: pwsh
+        run: |
+          # runner 上没有 NVIDIA 显卡，doctor 会给 NVENC 提示但不失败；
+          # 只有 Edge / ffmpeg / 模板缺失才会返回 2。
+          .\staging\python\python.exe staging/launcher.py doctor | Tee-Object -FilePath doctor.log
+          if ($LASTEXITCODE -ne 0) { throw "doctor 自检未通过，退出码 $LASTEXITCODE" }
+
+      - name: Install Inno Setup and compile the installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe" }
+          & $iscc packaging/score-sync-guide.iss
+          Get-ChildItem -Path packaging/Output -Filter *.exe
+
+      - name: Upload installer and build evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-prototype
+          path: |
+            packaging/Output/*.exe
+            requirements-lock.txt
+            doctor.log
+          if-no-files-found: error
